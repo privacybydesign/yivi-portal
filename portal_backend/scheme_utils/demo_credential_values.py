@@ -285,7 +285,7 @@ DEMO_CREDENTIAL_VALUES: dict[str, dict[str, str]] = {
         "familyname": "Vries",
         "fullname": "Jan de Vries",
         "gender": "M",
-        "nationality": "Nederlandse",
+        "nationality": "yes",
         "surname": "Vries",
         "dateofbirth": "01-01-1990",
         "cityofbirth": "Amsterdam",
