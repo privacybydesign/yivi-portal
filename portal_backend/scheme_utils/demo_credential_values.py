@@ -20,6 +20,20 @@ DEMO_CREDENTIAL_VALUES: dict[str, dict[str, str]] = {
         "eanelec": "871234567890654321",
         "pseudonym": "pseudo-ABC123",
     },
+    "amsterdam.cawaPlusTest": {
+        "result": "Positief",
+        "date": "01-01-2030",
+    },
+    "amsterdam.cawaTest": {
+        "result": "Positief",
+        "date": "01-01-2030",
+    },
+    "amsterdam.incomeStatement": {
+        "income": "36000",
+        "year": "2023",
+        "date": "01-01-2024",
+        "incomeThreshold": "Lager dan € 51.537",
+    },
     "amsterdam.openStadBallot": {
         "ballot": "yes",
     },
