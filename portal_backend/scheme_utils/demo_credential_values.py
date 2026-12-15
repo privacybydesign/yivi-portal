@@ -32,7 +32,7 @@ DEMO_CREDENTIAL_VALUES: dict[str, dict[str, str]] = {
         "income": "36000",
         "year": "2023",
         "date": "01-01-2024",
-        "incomeThreshold": "Lager dan € 51.537",
+        "incomeThreshold": "yes",
     },
     "amsterdam.openStadBallot": {
         "ballot": "yes",
