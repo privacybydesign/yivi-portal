@@ -1,13 +1,17 @@
+import logging
 import math
 from datetime import date
 from typing import ClassVar
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
+from django.urls import path, reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from portal_backend.models.models import (
     SUPPORT_CONTACT_FIELDS,
@@ -26,7 +30,13 @@ from portal_backend.models.models import (
     User,
     YiviTrustModelEnv,
 )
+from portal_backend.scheme_utils.trusted_aps_import import (
+    TrustedApsImportError,
+    import_aps,
+)
 from portal_backend.services import usage
+
+logger = logging.getLogger(__name__)
 
 
 @admin.register(CredentialAttribute)
@@ -113,6 +123,35 @@ class AttestationProviderAdmin(admin.ModelAdmin):
     search_fields = ("organization__name_en", "version")
     list_filter = ("yivi_tme", "ready", "reviewed_accepted", "published_at")
     readonly_fields = ("created_at", "last_updated_at")
+
+    def get_urls(self):
+        return [
+            path(
+                "import/",
+                self.admin_site.admin_view(require_POST(self.import_view)),
+                name="portal_backend_attestationprovider_import",
+            ),
+            *super().get_urls(),
+        ]
+
+    def import_view(self, request):
+        """Run the scheme import the cron runs every 12 hours, right now."""
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        try:
+            import_aps()
+        except TrustedApsImportError as e:
+            logger.exception("Import from the admin failed")
+            self.message_user(request, f"The import failed: {e}", messages.ERROR)
+        else:
+            self.message_user(
+                request,
+                "Imported the Attestation Providers from the schemes.",
+                messages.SUCCESS,
+            )
+        return HttpResponseRedirect(
+            reverse("admin:portal_backend_attestationprovider_changelist")
+        )
 
 
 @admin.register(Credential)
