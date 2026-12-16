@@ -113,7 +113,6 @@ def get_trust_model_env(environment: str) -> YiviTrustModelEnv:
 
 
 def download_extract_repo(repo_url: str, repo_name: str, repo_path: str) -> None:
-    os.makedirs("downloads", exist_ok=True)
     logger.info(f"Downloading scheme from {repo_url}")
 
     try:

@@ -1,0 +1,35 @@
+{% extends "admin/change_list.html" %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    {# Looks like the "Add" link next to it; Django styles only links there. #}
+    .object-tools button {
+      display: block;
+      float: left;
+      padding: 3px 12px;
+      border: 0;
+      border-radius: 15px;
+      background: var(--object-tools-bg);
+      color: var(--object-tools-fg);
+      font: inherit;
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+    }
+    .object-tools button:focus,
+    .object-tools button:hover { background-color: var(--object-tools-hover-bg); }
+  </style>
+{% endblock %}
+
+{% block object-tools-items %}
+  <li>
+    {% url 'admin:portal_backend_attestationprovider_import' as import_url %}
+    <form method="post" action="{{ import_url }}" onsubmit="const b = this.querySelector('button'); b.disabled = true; b.textContent = 'Importing…';">
+      {% csrf_token %}
+      <button type="submit" title="Imports every scheme from GitHub, as the cron does at 00:00 and 12:00 UTC. Run it after the schemes-ops workflow has finished.">Import from schemes now</button>
+    </form>
+  </li>
+  {{ block.super }}
+{% endblock %}

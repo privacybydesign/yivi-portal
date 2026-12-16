@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import tempfile
 
 import xmltodict  # type: ignore
 from django.db import transaction
@@ -23,21 +24,13 @@ class TrustedApsImportError(Exception):
 
 
 logger = logging.getLogger(__name__)
-DOWNLOADS_DIR = "downloads"
-REPO_DIR = f"{DOWNLOADS_DIR}/attestation-provider-repo"
-AP_JSON_PATH = f"{DOWNLOADS_DIR}/all-APs.json"
 CONFIG_FILE = "/app/config.json"
 load_dotenv()
 
-os.makedirs(DOWNLOADS_DIR, exist_ok=True)
-os.makedirs(REPO_DIR, exist_ok=True)
 
-
-def convert_xml_to_json(repo_name: str, branch: str) -> None:
+def convert_xml_to_json(repo_path: str, json_path: str) -> None:
     try:
-        os.makedirs(DOWNLOADS_DIR, exist_ok=True)
         all_APs_dict = {}
-        repo_path = f"{REPO_DIR}/{repo_name}-{branch}"
 
         logger.info(f"Looking for Attestation Providers in {repo_path}")
 
@@ -46,7 +39,7 @@ def convert_xml_to_json(repo_name: str, branch: str) -> None:
             if ap_data:
                 all_APs_dict[ap_dir] = ap_data
 
-        write_aps_to_json(all_APs_dict)
+        write_aps_to_json(all_APs_dict, json_path)
 
         if not all_APs_dict:
             raise TrustedApsImportError("No Attestation Providers found")
@@ -99,8 +92,8 @@ def process_ap_directory(repo_path: str, ap_dir: str) -> dict | None:
     return ap_data
 
 
-def write_aps_to_json(all_APs_dict: dict) -> None:
-    with open(AP_JSON_PATH, "w", encoding="utf-8") as all_APs_json:
+def write_aps_to_json(all_APs_dict: dict, json_path: str) -> None:
+    with open(json_path, "w", encoding="utf-8") as all_APs_json:
         all_APs_json.write(
             json.dumps(all_APs_dict, indent=4, sort_keys=True, ensure_ascii=False)
         )
@@ -371,8 +364,8 @@ def get_trust_model_env(environment: str) -> YiviTrustModelEnv:
         )
 
 
-def create_update_APs(environment: str) -> None:
-    with open(AP_JSON_PATH, "r", encoding="utf-8") as f:
+def create_update_APs(environment: str, json_path: str) -> None:
+    with open(json_path, "r", encoding="utf-8") as f:
         all_APs_dict = json.load(f)
         yivi_tme = get_trust_model_env(environment)
 
@@ -410,20 +403,23 @@ def import_aps(config_file=CONFIG_FILE) -> None:
         load_dotenv()
         config = import_utils.load_config(config_file)
         environments = ["production", "staging", "demo"]
-        for env in environments:
-            repo_url = config["AP"]["environments"][env]["repo-url"]
-            repo_name = config["AP"]["environments"][env]["name"]
-            branch = config["AP"]["environments"][env]["branch"]
-            import_utils.download_extract_repo(repo_url, repo_name, REPO_DIR)
-            scheme_desc = get_scheme_description(
-                REPO_DIR + f"/{repo_name}-{branch}/description.xml"
-            )
-            create_update_trust_model_env(
-                env,
-                scheme_desc,
-            )
-            convert_xml_to_json(repo_name, branch)
-            create_update_APs(env)
+        # A fresh folder per run: the admin button runs this as uwsgi's `nobody`,
+        # which cannot write under /app, and two runs must not share files.
+        with tempfile.TemporaryDirectory() as downloads:
+            json_path = f"{downloads}/all-APs.json"
+            for env in environments:
+                repo_url = config["AP"]["environments"][env]["repo-url"]
+                repo_name = config["AP"]["environments"][env]["name"]
+                branch = config["AP"]["environments"][env]["branch"]
+                import_utils.download_extract_repo(repo_url, repo_name, downloads)
+                repo_path = f"{downloads}/{repo_name}-{branch}"
+                scheme_desc = get_scheme_description(f"{repo_path}/description.xml")
+                create_update_trust_model_env(
+                    env,
+                    scheme_desc,
+                )
+                convert_xml_to_json(repo_path, json_path)
+                create_update_APs(env, json_path)
 
     except Exception as e:  # noqa: BLE001
         raise TrustedApsImportError(f"Failed to import Attestation Providers: {e}")
